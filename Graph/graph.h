@@ -13,4 +13,9 @@ void calculateDistribution(int totalSupply);
 bool isPeakHour(int hour);
 // 6 PM theke 10 PM porjonto peak hour check korbe
 
+void buildPowerGraph();
+bool areaHasPower(int areaIndex);
+void failSubstation(int s);
+bool isPeakHour(int hour);
+void restoreSubstation(int s);
 #endif
