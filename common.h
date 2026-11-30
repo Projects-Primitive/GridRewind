@@ -17,7 +17,7 @@ struct Area {
 
 struct Plan {
     int totalSupply;                    // Total available electricity
-    int allocated[MAX_AREAS];           // Each area koto power pabe
+    double allocated[MAX_AREAS];           // Each area koto power pabe
     int cutHours[MAX_AREAS];            // Each area koto hours power cut hobe
     bool off[MAX_AREAS][HOURS];         // Kon area kon hour e off thakbe
 };
