@@ -4,7 +4,7 @@
 #include "../common.h"
 
 int freeSlots();                  // Number of free slots
-int findArea(string name);        // Area find,if not found retun -1
+int findArea(string name);        // Area find,if not found return -1
 
 // Add New Area
 bool addArea(string name, int substation, bool critical, int demand);
