@@ -3,42 +3,73 @@
 using namespace std;
 
 Plan stackArr[MAX_STACK_SIZE];
-int stackTop = -1;
+int stackTop = -1;           
 
-// Returns true if no plan is saved
 bool isStackEmpty()
 {
     return stackTop == -1;
 }
 
-// Returns true if no more plans can be saved
 bool isStackFull()
 {
     return stackTop == MAX_STACK_SIZE - 1;
 }
 
-// Save a plan on top of the stack
 void push(Plan p)
 {
     if (isStackFull())
     {
-        cout << " Stack is full! " << endl;
+        cout << "Stack is full!" << endl;
         return;
     }
-    stackTop++;
+    stackTop++;                 
     stackArr[stackTop] = p;
 }
 
-// Remove the last saved plan and give it back through 'out' (undo)
-// Returns false if there is nothing to undo
-bool pop(Plan &out)
+bool peek(Plan &out)
 {
     if (isStackEmpty())
     {
-        cout << " Nothing to undo! " << endl;
         return false;
     }
     out = stackArr[stackTop];
-    stackTop--;
     return true;
+}
+
+bool pop(Plan &current)
+{
+    if (stackTop < 1)         
+    {
+        cout << "Nothing to undo!" << endl;
+        return false;
+    }
+    stackTop--;                
+    current = stackArr[stackTop]; 
+    return true;
+}
+
+void clearStack()
+{
+    stackTop = -1;
+}
+
+// DISPLAY top to bottom
+void displayStack()
+{
+    if (isStackEmpty())
+    {
+        cout << "No plans saved." << endl;
+        return;
+    }
+
+    for (int i = stackTop; i >= 0; i--)
+    {
+        cout << "Plan " << i + 1 << " - " << stackArr[i].totalSupply << " W" << endl;
+        
+        for (int j = 0; j < areaCount; j++)
+        {
+            cout << "   " << areas[j].name << ": " << stackArr[i].allocated[j]
+                 << " W, cut " << stackArr[i].cutHours[j] << " h" << endl;
+        }
+    }
 }
