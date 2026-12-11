@@ -18,4 +18,7 @@ bool areaHasPower(int areaIndex);
 void failSubstation(int s);
 bool isPeakHour(int hour);
 void restoreSubstation(int s);
+void showNetworkMap();
+void showDistributionSummary();
+void pagePowerNetwork();
 #endif
