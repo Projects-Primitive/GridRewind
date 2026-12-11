@@ -37,7 +37,7 @@ void insertLast(int hour, string message)
     temp->next = newNode;
 }
 
-// Add event at a position (1 = first)
+// Add event at a position (1 based linked list)
 void insertMiddle(int pos, int hour, string message)
 {
     if (pos <= 1 || head == NULL)
@@ -103,7 +103,7 @@ void deleteLast()
     delete curr;
 }
 
-// Remove the event at a position (1 = first)
+// Remove the event at a position (1 based linked list)
 void deleteMiddle(int pos)
 {
     if (head == NULL)
@@ -145,9 +145,11 @@ void displayEvents()
     }
 
     EventNode* temp = head;
+    int number = 1;             // serial number of log event
     while (temp != NULL)
     {
-        cout << "[Hour " << temp->hour << "] " << temp->message << endl;
+        cout << "[" << number << "] " << temp->message << endl;
         temp = temp->next;
+        number++;
     }
 }
