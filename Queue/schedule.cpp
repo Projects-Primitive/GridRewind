@@ -8,14 +8,14 @@ bool isPeakHour(int hour);
 bool hasOneHourGap(int area, int hour);
 
 void buildSchedule(int maxOffAtOnce) {
-    // Step 6: clear the table
+    // clear the table
     for (int a = 0; a < MAX_AREAS; a++) {
         for (int h = 0; h < HOURS; h++) {
             currentPlan.off[a][h] = false;
         }
     }
 
-    // Step 7: put waiting areas in the Queue
+    // put waiting areas in the Queue
     queue<int> waiting;
     int remaining[MAX_AREAS];
 
@@ -33,26 +33,15 @@ void buildSchedule(int maxOffAtOnce) {
         }
     }
 
-    // Step 10 (part 1): decide the gap between cuts
+    // how many hours must have a cut
     int totalCuts = 0;
     for (int a = 0; a < areaCount; a++) {
         totalCuts += remaining[a];
     }
 
-    int freeHours = 0;
-    for (int h = 0; h < HOURS; h++) {
-        if (!isPeakHour(h)) {
-            freeHours++;
-        }
-    }
-
     int cutHoursNeeded = (totalCuts + maxOffAtOnce - 1) / maxOffAtOnce;
 
-    bool cutHour[HOURS];
-    for (int h = 0; h < HOURS; h++) {
-        cutHour[h] = false;
-    }
-
+    // list of free hours (not Peak Hour)
     int freeList[HOURS];
     int count = 0;
     for (int h = 0; h < HOURS; h++) {
@@ -62,12 +51,23 @@ void buildSchedule(int maxOffAtOnce) {
         }
     }
 
-    for (int i = 0; i < cutHoursNeeded && i < count; i++) {
-        int index = i * count / cutHoursNeeded;
+    // NEW FIX: never use more hours than the free hours we have
+    int slots = cutHoursNeeded;
+    if (slots > count) {
+        slots = count;
+    }
+
+    bool cutHour[HOURS];
+    for (int h = 0; h < HOURS; h++) {
+        cutHour[h] = false;
+    }
+
+    for (int i = 0; i < slots; i++) {
+        int index = i * count / slots;
         cutHour[freeList[index]] = true;
     }
 
-    // Step 8, 9, 10: go through the 24 hours
+    // go through the 24 hours
     for (int h = 0; h < HOURS; h++) {
         if (isPeakHour(h)) {
             continue;
@@ -97,6 +97,7 @@ void buildSchedule(int maxOffAtOnce) {
         }
     }
 }
+
 void showSchedule() {
     cout << "Hour: ";
     for (int h = 0; h < HOURS; h++) {
