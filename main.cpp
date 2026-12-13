@@ -67,7 +67,6 @@ static void replan(const string &reason) {
     }
     calculateDistribution(currentSupply);    // bijli bhag koro
     buildSchedule(maxOffAtOnce);             // cut er schedule banao
-    push(currentPlan);                       // Undo er jonno plan save
     insertLast(0, reason);                   // log e likho
 }
 
@@ -131,6 +130,7 @@ static void pageNetwork() {
     if (substationFailed[0] != old0 || substationFailed[1] != old1) {
         replan("Substation status changed");
     }
+    buildSchedule(maxOffAtOnce);             // area on/off hole schedule abar banao
 }
 
 // ---- Page 3: Schedule (Jinnat) ----
@@ -210,6 +210,7 @@ static void pageEmergency() {
              << "[5] Clear stack\n"
              << "[6] Display stack\n"
              << "[7] Start Emergency (enter new supply)\n"
+             << "[8] Total plans saved in stack\n"
              << "[0] Back\n";
         int c = readInt("Select option: ");
         if (c == 0) return;
@@ -223,9 +224,14 @@ static void pageEmergency() {
             } else if (isStackFull()) {
                 cout << "Stack is full! Cannot push.\n";
             } else {
-                push(currentPlan);
-                insertLast(0, "Plan pushed: " + to_string(currentPlan.totalSupply) + " W");
-                cout << "Plan pushed.\n";
+                Plan top;
+                if (peek(top) && top.totalSupply == currentPlan.totalSupply) {
+                    cout << "This plan is already saved on top of the stack.\n";
+                } else {
+                    push(currentPlan);
+                    insertLast(0, "Plan pushed: " + to_string(currentPlan.totalSupply) + " W");
+                    cout << "Plan pushed.\n";
+                }
             }
         } else if (c == 3) {
             Plan top;
@@ -263,12 +269,13 @@ static void pageEmergency() {
             maxOffAtOnce = 2;                // emergency e 2 ta area ek sathe off hote pare
             calculateDistribution(currentSupply);
             buildSchedule(maxOffAtOnce);
-            push(currentPlan);
             insertLast(0, "Emergency ON: supply " + to_string(currentSupply) + " W");
-            cout << "New plan made.\n";
+            cout << "New plan made. Push it (option 2) to save it in the stack.\n";
             showSchedule();
+        } else if (c == 8) {
+            cout << "Plans saved: " << planCount() << " / " << MAX_STACK_SIZE << "\n";
         } else {
-            cout << "Invalid option! Choose 0 to 7.\n";
+            cout << "Invalid option! Choose 0 to 8.\n";
         }
     }
 }
@@ -304,7 +311,7 @@ int main() {
         cout << "\n=========== GRIDREWIND | ENERGY CONTROL SYSTEM ===========\n";
         cout << "Supply: " << currentSupply << " W   Areas: " << areaCount << "\n\n";
         cout << "[1] Area Info\n[2] Power Network Map\n[3] Power Cut Schedule\n"
-             << "[4] Emergency Mode / Undo\n[5] Decision Log\n[6] Set Supply\n[0] Exit\n";
+             << "[4] Emergency Mode and Stack\n[5] Decision Log\n[6] Set Supply\n[0] Exit\n";
         int c = readInt("Select option: ");
         if (c == 0) break;
         if (c == 1) pageAreas();
