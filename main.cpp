@@ -16,7 +16,8 @@ int areaCount = 0;
 Plan currentPlan;
 bool substationFailed[2] = {false, false};
 
-int currentSupply = 0;                // user supply na dile 0
+int normalSupply = 0;                 // user er deya normal supply (shuru te 0)
+int currentSupply = 0;                // ekhon cholche je supply (emergency hole kom)
 int maxOffAtOnce = 1;
 
 // ---- Chhoto helper ----
@@ -201,14 +202,14 @@ static void pageEmergency() {
     while (true) {
         cout << "\n===== PAGE 4 | STACK (PLANS) =====\n";
         cout << "Current supply: " << currentSupply << " W"
-             << (currentSupply == EMERGENCY_SUPPLY ? "  (EMERGENCY)" : "") << "\n";
+             << (currentSupply < normalSupply ? "  (EMERGENCY)" : "") << "\n";
         cout << "[1] Check stack (full / empty)\n"
              << "[2] Push plan (save current plan)\n"
              << "[3] Peek plan (see top plan)\n"
              << "[4] Pop plan (undo)\n"
              << "[5] Clear stack\n"
              << "[6] Display stack\n"
-             << "[7] Start Emergency (" << EMERGENCY_SUPPLY << " W)\n"
+             << "[7] Start Emergency (enter new supply)\n"
              << "[0] Back\n";
         int c = readInt("Select option: ");
         if (c == 0) return;
@@ -241,7 +242,7 @@ static void pageEmergency() {
             if (pop(old)) {                  // pop() ager plan ta ferot dey
                 currentPlan = old;
                 currentSupply = currentPlan.totalSupply;
-                maxOffAtOnce = (currentSupply == EMERGENCY_SUPPLY) ? 2 : 1;
+                maxOffAtOnce = (currentSupply < normalSupply) ? 2 : 1;
                 insertLast(0, "Undo: old plan restored (" + to_string(currentSupply) + " W)");
                 cout << "Old plan restored.\n";
                 showSchedule();
@@ -253,7 +254,12 @@ static void pageEmergency() {
         } else if (c == 6) {
             displayStack();
         } else if (c == 7) {
-            currentSupply = EMERGENCY_SUPPLY;
+            if (normalSupply < 2) {
+                cout << "Set the normal supply first (main menu -> [6]).\n";
+                continue;
+            }
+            currentSupply = readRange("Emergency supply (W, less than " + to_string(normalSupply) + "): ",
+                                      1, normalSupply - 1, "Emergency supply must be less than normal supply!");
             maxOffAtOnce = 2;                // emergency e 2 ta area ek sathe off hote pare
             calculateDistribution(currentSupply);
             buildSchedule(maxOffAtOnce);
@@ -276,7 +282,9 @@ static void pageLog() {
 
 // ---- Set Supply ----
 static void pageSupply() {
-    currentSupply = readRange("Total supply (W): ", 1, 100000, "Supply must be more than 0!");
+    normalSupply = readRange("Total supply (W): ", 1, 100000, "Supply must be more than 0!");
+    currentSupply = normalSupply;
+    maxOffAtOnce = 1;
     replan("Supply set to " + to_string(currentSupply) + " W");
 }
 
