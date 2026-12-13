@@ -39,14 +39,20 @@ bool peek(Plan &out)
 
 bool pop(Plan &current)
 {
-    if (stackTop < 1)          // if plan does not exist
+    if (stackTop < 1)          // ager kono plan nai
     {
         cout << "Nothing to undo!" << endl;
         return false;
     }
-    stackTop--;                
-    current = stackArr[stackTop];  // new top
+    stackTop--;                // uporer ta bad
+    current = stackArr[stackTop];  // notun top
     return true;
+}
+
+// Stack e koyta plan ache
+int planCount()
+{
+    return stackTop + 1;
 }
 
 void clearStack()
@@ -72,6 +78,8 @@ void displayStack()
         return;
     }
 
+    cout << "Total plans: " << planCount() << " / " << MAX_STACK_SIZE << endl;
+
     for (int i = stackTop; i >= 0; i--)
     {
         cout << "Plan " << i + 1 << " - " << stackArr[i].totalSupply << " W";
@@ -86,7 +94,7 @@ void displayStack()
             cout << "   " << areas[j].name << ": " << stackArr[i].allocated[j]
                  << " W, cut " << stackArr[i].cutHours[j] << " h";
 
-            // Jinnat er schedule theke off hours gula ekshathe jora
+            // Jinnat er schedule theke off hours gula ekshathe joda
             string off = "";
             int h = 0;
             while (h < HOURS)
