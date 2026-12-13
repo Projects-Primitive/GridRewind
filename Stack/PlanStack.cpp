@@ -4,7 +4,7 @@
 using namespace std;
 
 Plan stackArr[MAX_STACK_SIZE];
-int stackTop = -1;           
+int stackTop = -1;
 
 bool isStackEmpty()
 {
@@ -23,7 +23,7 @@ void push(Plan p)
         cout << "Stack is full!" << endl;
         return;
     }
-    stackTop++;                 
+    stackTop++;
     stackArr[stackTop] = p;
 }
 
@@ -39,6 +39,11 @@ bool peek(Plan &out)
 
 bool pop(Plan &current)
 {
+    if (isStackEmpty())        // kono plan push kora hoyni
+    {
+        cout << "No plan pushed yet. Please push a plan first ." << endl;
+        return false;
+    }
     if (stackTop < 1)          // ager kono plan nai
     {
         cout << "Nothing to undo!" << endl;
@@ -74,7 +79,7 @@ void displayStack()
 {
     if (isStackEmpty())
     {
-        cout << "No plans saved." << endl;
+        cout << "No plan pushed yet. Please push a plan first (option 2)." << endl;
         return;
     }
 
