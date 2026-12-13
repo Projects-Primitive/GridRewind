@@ -16,14 +16,6 @@ int areaCount = 0;
 Plan currentPlan;
 bool substationFailed[2] = {false, false};
 
-// ---- Jinnat er schedule.cpp eta chay kintu kothao banano nai, tai ekhane ----
-// Ekta area er ager ba porer ghonta off thakle false (cut er moddhe 1 ghonta bijli lagbe)
-bool hasOneHourGap(int area, int hour) {
-    if (hour > 0 && currentPlan.off[area][hour - 1]) return false;
-    if (hour < HOURS - 1 && currentPlan.off[area][hour + 1]) return false;
-    return true;
-}
-
 const int NORMAL_SUPPLY = 40;
 const int EMERGENCY_SUPPLY = 34;
 int currentSupply = 0;                // user supply na dile 0
@@ -86,7 +78,7 @@ static void pageAreas() {
         cout << "\n===== PAGE 1 | AREA INFO =====\n";
         displayAreas();
         cout << "\nSupply: " << currentSupply << " W\n";
-        cout << "[1] Add  [2] Edit  [3] Delete  [4] Supply  [0] Back\n";
+        cout << "[1] Add  [2] Edit  [3] Delete  [0] Back\n";
         int c = readInt("Select option: ");
         if (c == 0) return;
         if (c == 1) {
@@ -123,11 +115,8 @@ static void pageAreas() {
             int idx = readRange("Area number to delete (1-" + to_string(areaCount) + "): ", 1, areaCount,
                                 "Invalid area number! Choose 1 to " + to_string(areaCount) + ".") - 1;
             if (deleteArea(idx)) replan("Area deleted");
-        } else if (c == 4) {
-            currentSupply = readRange("Total supply (W): ", 1, 100000, "Supply must be more than 0!");
-            replan("Supply set to " + to_string(currentSupply) + " W");
         } else {
-            cout << "Invalid option! Choose 0 to 4.\n";
+            cout << "Invalid option! Choose 0 to 3.\n";
         }
     }
 }
@@ -173,7 +162,7 @@ static string offRanges(int a) {
 static void pageSchedule() {
     cout << "\n===== PAGE 3 | POWER CUT SCHEDULE =====\n";
     if (currentSupply <= 0) {
-        cout << "Supply is not set yet. Go to Area Info -> [4] Supply.\n";
+        cout << "Supply is not set yet. Go to the main menu -> [6] Set Supply.\n";
         waitEnter();
         return;
     }
@@ -287,6 +276,12 @@ static void pageLog() {
     waitEnter();
 }
 
+// ---- Set Supply ----
+static void pageSupply() {
+    currentSupply = readRange("Total supply (W): ", 1, 100000, "Supply must be more than 0!");
+    replan("Supply set to " + to_string(currentSupply) + " W");
+}
+
 int main() {
     // Sample data
     addArea("Hospital", 0, true, 8);
@@ -303,7 +298,7 @@ int main() {
         cout << "\n=========== GRIDREWIND | ENERGY CONTROL SYSTEM ===========\n";
         cout << "Supply: " << currentSupply << " W   Areas: " << areaCount << "\n\n";
         cout << "[1] Area Info\n[2] Power Network Map\n[3] Power Cut Schedule\n"
-             << "[4] Emergency Mode / Undo\n[5] Decision Log\n[0] Exit\n";
+             << "[4] Emergency Mode / Undo\n[5] Decision Log\n[6] Set Supply\n[0] Exit\n";
         int c = readInt("Select option: ");
         if (c == 0) break;
         if (c == 1) pageAreas();
@@ -311,7 +306,8 @@ int main() {
         else if (c == 3) pageSchedule();
         else if (c == 4) pageEmergency();
         else if (c == 5) pageLog();
-        else cout << "Please choose 0 to 5.\n";
+        else if (c == 6) pageSupply();
+        else cout << "Please choose 0 to 6.\n";
     }
     cout << "Goodbye!\n";
     return 0;
