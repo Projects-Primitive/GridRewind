@@ -5,7 +5,7 @@
 #include <iostream>    // cout, cin
 #include <iomanip>     // setw (table er jonno)
 #include <vector>      // vector (list)
-#include <ctime>       // ekhon koyta baje seta jante
+
 void calculateDistribution(int totalSupply) {   // Calculates power distribution
     currentPlan.totalSupply = totalSupply;      // Saves the available electricity
 
@@ -72,11 +72,20 @@ void calculateDistribution(int totalSupply) {   // Calculates power distribution
 static const int NODES = 3 + MAX_AREAS;  // 0=Plant, 1=Sub1, 2=Sub2, 3 theke area
 static bool adj[NODES][NODES];           // adj[a][b] true mane a ar b er moddhe taar ache
 static int nodeCount = 3;                // ekhon koyta node ache
+static bool areaOff[MAX_AREAS];          // true mane ei area ke user off korse
 
 void buildPowerGraph() {
     for (int i = 0; i < NODES; i++)      // purono shob connection muchhe felo
         for (int j = 0; j < NODES; j++)
             adj[i][j] = false;
+
+    static int lastAreaCount = -1;       // ager bar koyta area chilo
+    if (areaCount != lastAreaCount)      // area list bodlale tobei off gulo muche felo
+    {
+        for (int i = 0; i < MAX_AREAS; i++)
+            areaOff[i] = false;
+        lastAreaCount = areaCount;
+    }
 
     nodeCount = 3 + areaCount;           // plant + 2 substation + area gulo
 
@@ -90,7 +99,8 @@ void buildPowerGraph() {
         adj[sub][node] = adj[node][sub] = true;  // area ke substation er sathe jora
     }
 }
-static void bfsReach(bool reached[]) {      // Plant theke BFS, kon node e bijli pouchay
+static void bfsReach(bool reached[])        // Plant theke BFS, kon node e bijli pouchay
+{
     for (int k = 0; k < NODES; k++)
         reached[k] = false;                 // shuru te kono node e bijli nai
 
@@ -117,14 +127,18 @@ static void bfsReach(bool reached[]) {      // Plant theke BFS, kon node e bijli
     }
 }
 
-bool areaHasPower(int areaIndex) {          // ekta area e bijli ache kina
+bool areaHasPower(int areaIndex)            // ekta area e bijli ache kina
+{
     if (areaIndex < 0 || areaIndex >= areaCount)
         return false;                       // vul number hole false
+    if (areaOff[areaIndex])
+        return false;                       // user off korle bijli nai
     bool reached[NODES];
     bfsReach(reached);                      // BFS chalao
     return reached[3 + areaIndex];          // area er node (3 + number) e pouchale true
 }
-static void dfsCollect(int u, bool visited[], vector<int> &out) {
+static void dfsCollect(int u, bool visited[], vector<int> &out)
+{
     visited[u] = true;                          // ei node dekha hoye gelo
     for (int v = 0; v < nodeCount; v++)         // u er shob protibeshi dekho
     {
@@ -136,7 +150,8 @@ static void dfsCollect(int u, bool visited[], vector<int> &out) {
     }
 }
 
-void failSubstation(int s) {                    // s = 0 mane Substation 1, s = 1 mane Substation 2
+void failSubstation(int s)              // s = 0 mane Substation 1, s = 1 mane Substation 2
+{
     if (substationFailed[s])                    // already fail hole abar korar dorkar nai
     {
         cout << "Substation " << s + 1 << " is already failed.\n";
@@ -163,11 +178,10 @@ void failSubstation(int s) {                    // s = 0 mane Substation 1, s = 
 
     calculateDistribution(currentPlan.totalSupply);   // bijli abar bhag koro
 }
-bool isPeakHour(int hour) {                     // ei ghonta ki peak hour (6 PM theke 10 PM)?
-    return hour >= 18 && hour < 22;             // 18, 19, 20, 21 ghonta e true
-}
 
-void restoreSubstation(int s) {                 // fail hoa substation thik kora
+
+void restoreSubstation(int s)                // fail hoa substation thik kora
+{
     if (!substationFailed[s])                   // age theke thik thakle kichu korar nai
     {
         cout << "Substation " << s + 1 << " is already working.\n";
@@ -198,7 +212,8 @@ void showNetworkMap() {
 }
 
 // ---------- Kon area koto bijli pelo ----------
-void showDistributionSummary() {
+void showDistributionSummary()
+{
     cout << left << setw(13) << "Area" << setw(10) << "Type" << setw(9) << "Demand"
          << setw(11) << "Received" << "Cut hours\n";
     for (int i = 0; i < areaCount; i++)
@@ -218,6 +233,52 @@ void showDistributionSummary() {
     cout << defaultfloat << setprecision(6);       // setting ager obosthay ferot (onno module er jonno)
 }
 
+// ---------- Ekta area ke on/off kora ----------
+void turnArea(bool off) {                       // off = true hole off, false hole on
+    cout << "Places:\n";
+    for (int i = 0; i < areaCount; i++)         // shob area er nam dekhao
+        cout << "  - " << areas[i].name << "\n";
+    cout << "Choose place: ";
+    string name;
+    getline(cin, name);                         // user area er nam likhbe
+
+    int idx = -1;
+    for (int i = 0; i < areaCount; i++)         // nam milaye area khuje ber koro
+        if (areas[i].name == name)
+            idx = i;
+
+    if (idx == -1)
+    {
+        cout << "Invalid place name!\n";        // ei nam er kono area nai
+        return;
+    }
+
+    if (off)
+    {
+        if (!areaHasPower(idx))                 // age thekei bijli nai
+        {
+            cout << name << " is already dark.\n";
+            return;
+        }
+        areaOff[idx] = true;
+        cout << name << " turned OFF.\n";
+    }
+    else
+    {
+        if (!areaOff[idx])                      // user off kore nai
+        {
+            if (areaHasPower(idx))
+                cout << name << " is already ON.\n";
+            else
+                cout << name << " is dark because its substation failed.\n";
+            return;
+        }
+        areaOff[idx] = false;
+        cout << name << " turned ON.\n";
+    }
+    calculateDistribution(currentPlan.totalSupply);   // bijli abar bhag koro
+}
+
 // ---------- Page 2: Power Network ----------
 void pagePowerNetwork() {
     while (true)
@@ -228,14 +289,15 @@ void pagePowerNetwork() {
         cout << "\nPower distribution (Critical first, the rest by demand):\n";
         showDistributionSummary();
 
-        time_t t = time(nullptr);
-        bool now = isPeakHour(localtime(&t)->tm_hour);   // ekhon peak hour kina
-        cout << "\nPeak Hour Shield: " << (now ? "ACTIVE NOW" : "Standby")
-             << " (no power cut from 18:00 to 22:00)\n";
+        cout << "\n[1] Fail Substation 1" << endl;
+        cout << "[2] Fail Substation 2\n";
+        cout << "[3] Restore Substation 1" << endl;
+        cout << "[4] Restore Substation 2\n";
+        cout << "[5] Turn OFF an area" << endl;
+        cout << "[6] Turn ON an area" << endl;
+        cout << "[0] Back\n";
+        cout << "Select an option: ";
 
-        cout << "\n[1] Fail Substation 1   [2] Fail Substation 2\n"
-             << "[3] Restore Substation 1   [4] Restore Substation 2   [0] Back\n";
-        cout << "Select option: ";
         string line;
         if (!getline(cin, line))
             return;
@@ -245,7 +307,11 @@ void pagePowerNetwork() {
             failSubstation(stoi(line) - 1);          // 1, 2 -> substation 0, 1 fail
         else if (line == "3" || line == "4")
             restoreSubstation(stoi(line) - 3);       // 3, 4 -> substation 0, 1 thik
+        else if (line == "5")
+            turnArea(true);
+        else if (line == "6")
+            turnArea(false);
         else
-            cout << "Please enter a number from 0 to 4.\n";
+            cout << "Please enter a number from 0 to 6.\n";
     }
 }
