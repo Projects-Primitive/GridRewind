@@ -1,120 +1,120 @@
-#include "common.h"
-#include "schedule.h"
 #include <iostream>
-#include <queue>
+#include <string>
+#include "PlanStack.h"
 using namespace std;
 
-bool isPeakHour(int hour);
-bool hasOneHourGap(int area, int hour);
+Plan stackArr[MAX_STACK_SIZE];
+int stackTop = -1;           
 
-void buildSchedule(int maxOffAtOnce) {
-    // clear the table
-    for (int a = 0; a < MAX_AREAS; a++) {
-        for (int h = 0; h < HOURS; h++) {
-            currentPlan.off[a][h] = false;
-        }
-    }
-
-    // put waiting areas in the Queue
-    queue<int> waiting;
-    int remaining[MAX_AREAS];
-
-    for (int a = 0; a < MAX_AREAS; a++) {
-        remaining[a] = 0;
-    }
-
-    for (int a = 0; a < areaCount; a++) {
-        if (!areas[a].critical) {
-            remaining[a] = currentPlan.cutHours[a];
-
-            if (remaining[a] > 0) {
-                waiting.push(a);
-            }
-        }
-    }
-
-    // how many hours must have a cut
-    int totalCuts = 0;
-    for (int a = 0; a < areaCount; a++) {
-        totalCuts += remaining[a];
-    }
-
-    int cutHoursNeeded = (totalCuts + maxOffAtOnce - 1) / maxOffAtOnce;
-
-    // list of free hours (not Peak Hour)
-    int freeList[HOURS];
-    int count = 0;
-    for (int h = 0; h < HOURS; h++) {
-        if (!isPeakHour(h)) {
-            freeList[count] = h;
-            count++;
-        }
-    }
-
-    // NEW FIX: never use more hours than the free hours we have
-    int slots = cutHoursNeeded;
-    if (slots > count) {
-        slots = count;
-    }
-
-    bool cutHour[HOURS];
-    for (int h = 0; h < HOURS; h++) {
-        cutHour[h] = false;
-    }
-
-    for (int i = 0; i < slots; i++) {
-        int index = i * count / slots;
-        cutHour[freeList[index]] = true;
-    }
-
-    // go through the 24 hours
-    for (int h = 0; h < HOURS; h++) {
-        if (isPeakHour(h)) {
-            continue;
-        }
-
-        if (!cutHour[h]) {
-            continue;
-        }
-
-        int offNow = 0;
-        int tries = (int)waiting.size();
-
-        while (offNow < maxOffAtOnce && tries > 0) {
-            int a = waiting.front();
-            waiting.pop();
-            tries--;
-
-            if (hasOneHourGap(a, h)) {
-                currentPlan.off[a][h] = true;
-                remaining[a]--;
-                offNow++;
-            }
-
-            if (remaining[a] > 0) {
-                waiting.push(a);
-            }
-        }
-    }
+bool isStackEmpty()
+{
+    return stackTop == -1;
 }
 
-void showSchedule() {
-    cout << "Hour: ";
-    for (int h = 0; h < HOURS; h++) {
-        if (h < 10) cout << " ";
-        cout << h << " ";
-    }
-    cout << endl;
+bool isStackFull()
+{
+    return stackTop == MAX_STACK_SIZE - 1;
+}
 
-    for (int a = 0; a < areaCount; a++) {
-        cout << areas[a].name << ": ";
-        for (int h = 0; h < HOURS; h++) {
-            if (currentPlan.off[a][h]) {
-                cout << " X ";
-            } else {
-                cout << " . ";
-            }
+void push(Plan p)
+{
+    if (isStackFull())
+    {
+        cout << "Stack is full!" << endl;
+        return;
+    }
+    stackTop++;                 
+    stackArr[stackTop] = p;
+}
+
+bool peek(Plan &out)
+{
+    if (isStackEmpty())
+    {
+        return false;
+    }
+    out = stackArr[stackTop];
+    return true;
+}
+
+bool pop(Plan &current)
+{
+    if (stackTop < 1)          // ager kono plan nai
+    {
+        cout << "Nothing to undo!" << endl;
+        return false;
+    }
+    stackTop--;                // uporer ta bad
+    current = stackArr[stackTop];  // notun top
+    return true;
+}
+
+void clearStack()
+{
+    stackTop = -1;
+}
+
+// Hour number to AM/PM text (18 = 6 PM)
+static string hourName(int h)
+{
+    int h24 = h % 24;
+    int h12 = h24 % 12;
+    if (h12 == 0) h12 = 12;
+    return to_string(h12) + (h24 < 12 ? " AM" : " PM");
+}
+
+// DISPLAY top to bottom
+void displayStack()
+{
+    if (isStackEmpty())
+    {
+        cout << "No plans saved." << endl;
+        return;
+    }
+
+    for (int i = stackTop; i >= 0; i--)
+    {
+        cout << "Plan " << i + 1 << " - " << stackArr[i].totalSupply << " W";
+        if (i == stackTop)
+        {
+            cout << "  <- TOP (current)";
         }
         cout << endl;
+
+        for (int j = 0; j < areaCount; j++)
+        {
+            cout << "   " << areas[j].name << ": " << stackArr[i].allocated[j]
+                 << " W, cut " << stackArr[i].cutHours[j] << " h";
+
+            // Jinnat er schedule theke off hours gula ekshathe jora
+            string off = "";
+            int h = 0;
+            while (h < HOURS)
+            {
+                if (stackArr[i].off[j][h])
+                {
+                    int start = h;
+                    while (h < HOURS && stackArr[i].off[j][h])
+                    {
+                        h++;           // off hour er shesh porjonto jao
+                    }
+                    if (off != "")
+                    {
+                        off += ", ";
+                    }
+                    off += hourName(start) + "-" + hourName(h);
+                }
+                else
+                {
+                    h++;
+                }
+            }
+
+            if (off != "")
+            {
+                cout << "  | off: " << off;
+            }
+            cout << endl;
+        }
     }
 }
