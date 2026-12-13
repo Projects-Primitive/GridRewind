@@ -16,8 +16,6 @@ int areaCount = 0;
 Plan currentPlan;
 bool substationFailed[2] = {false, false};
 
-const int NORMAL_SUPPLY = 40;
-const int EMERGENCY_SUPPLY = 34;
 int currentSupply = 0;                // user supply na dile 0
 int maxOffAtOnce = 1;
 
