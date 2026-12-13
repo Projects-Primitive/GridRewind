@@ -26,7 +26,7 @@ bool hasOneHourGap(int area, int hour) {
 
 const int NORMAL_SUPPLY = 40;
 const int EMERGENCY_SUPPLY = 34;
-int currentSupply = NORMAL_SUPPLY;
+int currentSupply = 0;                // user supply na dile 0
 int maxOffAtOnce = 1;
 
 // ---- Chhoto helper ----
@@ -41,6 +41,16 @@ static int readInt(const string &msg) {              // number nao, bhul hole ab
             if (used == line.size()) return x;
         } catch (...) {}
         cout << "Please enter a number.\n";
+    }
+}
+
+// Valid number na dile message dekhay, abar jiggesh kore
+static int readRange(const string &msg, int lo, int hi, const string &err) {
+    while (true) {
+        int x = readInt(msg);
+        if (cin.eof()) exit(0);              // input shesh hole bondho
+        if (x >= lo && x <= hi) return x;
+        cout << err << "\n";
     }
 }
 
@@ -60,6 +70,10 @@ static void waitEnter() {
 // area bodlale graph, bhag, schedule shob abar toiri
 static void replan(const string &reason) {
     buildPowerGraph();                       // graph abar banao (area change hole dorkar)
+    if (currentSupply <= 0) {                // supply na thakle plan hobe na
+        insertLast(0, reason + " (no supply yet)");
+        return;
+    }
     calculateDistribution(currentSupply);    // bijli bhag koro
     buildSchedule(maxOffAtOnce);             // cut er schedule banao
     push(currentPlan);                       // Undo er jonno plan save
@@ -71,39 +85,123 @@ static void pageAreas() {
     while (true) {
         cout << "\n===== PAGE 1 | AREA INFO =====\n";
         displayAreas();
-        cout << "\n[1] Add  [2] Edit  [3] Delete  [0] Back\n";
+        cout << "\nSupply: " << currentSupply << " W\n";
+        cout << "[1] Add  [2] Edit  [3] Delete  [4] Supply  [0] Back\n";
         int c = readInt("Select option: ");
         if (c == 0) return;
         if (c == 1) {
+            if (freeSlots() == 0) {
+                cout << "Array is full! Maximum " << MAX_AREAS << " areas. Delete one first.\n";
+                continue;
+            }
             string n = readText("Name: ");
-            int s = readInt("Substation (0 or 1): ");
-            int cr = readInt("Critical? (1 = yes, 0 = no): ");
-            int d = readInt("Demand (W): ");
+            while (n == "" || findArea(n) != -1) {
+                cout << (n == "" ? "Name cannot be empty!\n" : "This area already exists!\n");
+                n = readText("Name: ");
+                if (cin.eof()) exit(0);
+            }
+            int s = readRange("Substation (0 or 1): ", 0, 1, "Invalid number! Put 0 or 1.");
+            int cr = readRange("Critical? (1 = yes, 0 = no): ", 0, 1, "Invalid number! Put 0 or 1.");
+            int d = readRange("Demand (W): ", 1, 100000, "Demand must be more than 0!");
             if (addArea(n, s, cr == 1, d)) replan("Area added: " + n);
         } else if (c == 2) {
-            int idx = readInt("Area number to edit (1-" + to_string(areaCount) + "): ") - 1;
+            if (areaCount == 0) { cout << "No areas to edit.\n"; continue; }
+            int idx = readRange("Area number to edit (1-" + to_string(areaCount) + "): ", 1, areaCount,
+                                "Invalid area number! Choose 1 to " + to_string(areaCount) + ".") - 1;
             string n = readText("New name: ");
-            int s = readInt("Substation (0 or 1): ");
-            int cr = readInt("Critical? (1 = yes, 0 = no): ");
-            int d = readInt("Demand (W): ");
+            while (n == "" || (findArea(n) != -1 && findArea(n) != idx)) {
+                cout << (n == "" ? "Name cannot be empty!\n" : "This area already exists!\n");
+                n = readText("New name: ");
+                if (cin.eof()) exit(0);
+            }
+            int s = readRange("Substation (0 or 1): ", 0, 1, "Invalid number! Put 0 or 1.");
+            int cr = readRange("Critical? (1 = yes, 0 = no): ", 0, 1, "Invalid number! Put 0 or 1.");
+            int d = readRange("Demand (W): ", 1, 100000, "Demand must be more than 0!");
             if (editArea(idx, n, s, cr == 1, d)) replan("Area edited: " + n);
         } else if (c == 3) {
-            int idx = readInt("Area number to delete (1-" + to_string(areaCount) + "): ") - 1;
+            if (areaCount == 0) { cout << "No areas to delete.\n"; continue; }
+            int idx = readRange("Area number to delete (1-" + to_string(areaCount) + "): ", 1, areaCount,
+                                "Invalid area number! Choose 1 to " + to_string(areaCount) + ".") - 1;
             if (deleteArea(idx)) replan("Area deleted");
+        } else if (c == 4) {
+            currentSupply = readRange("Total supply (W): ", 1, 100000, "Supply must be more than 0!");
+            replan("Supply set to " + to_string(currentSupply) + " W");
+        } else {
+            cout << "Invalid option! Choose 0 to 4.\n";
         }
     }
 }
 
 // ---- Page 2: Power Network (Sadia) ----
 static void pageNetwork() {
+    bool old0 = substationFailed[0];         // page e dhukar age substation er obostha
+    bool old1 = substationFailed[1];
+
     pagePowerNetwork();                      // Sadia er graph screen
-    replan("Network page used (substation status may have changed)");
+
+    // shudhu substation fail/restore hole notun plan
+    if (substationFailed[0] != old0 || substationFailed[1] != old1) {
+        replan("Substation status changed");
+    }
 }
 
 // ---- Page 3: Schedule (Jinnat) ----
+static string hourName(int h) {              // 0 -> "12 AM", 18 -> "6 PM"
+    int h24 = h % 24;
+    int h12 = h24 % 12;
+    if (h12 == 0) h12 = 12;
+    return to_string(h12) + (h24 < 12 ? " AM" : " PM");
+}
+
+// ekta area r off ghonta gula range hishebe: "2 AM - 3 AM, 8 AM - 9 AM"
+static string offRanges(int a) {
+    string out = "";
+    int h = 0;
+    while (h < HOURS) {
+        if (currentPlan.off[a][h]) {
+            int start = h;
+            while (h < HOURS && currentPlan.off[a][h]) h++;
+            if (out != "") out += ", ";
+            out += hourName(start) + " - " + hourName(h);
+        } else {
+            h++;
+        }
+    }
+    return out;
+}
+
 static void pageSchedule() {
     cout << "\n===== PAGE 3 | POWER CUT SCHEDULE =====\n";
-    cout << "Supply: " << currentSupply << " W\n\n";
+    if (currentSupply <= 0) {
+        cout << "Supply is not set yet. Go to Area Info -> [4] Supply.\n";
+        waitEnter();
+        return;
+    }
+    cout << "Supply: " << currentSupply << " W\n";
+
+    cout << "\n";
+
+    for (int i = 0; i < areaCount; i++) {
+        double got = (int)(currentPlan.allocated[i] * 10 + 0.5) / 10.0;
+        cout << (i + 1) << ". " << areas[i].name
+             << (areas[i].critical ? "  [Critical]" : "  [Normal]") << "\n";
+        cout << "   Needs " << areas[i].demand << " W, gets " << got << " W\n";
+
+        if (areas[i].critical) {
+            cout << "   Power cut: never\n";
+        } else if (currentPlan.cutHours[i] == 0) {
+            cout << "   Power cut: none\n";
+        } else {
+            int planned = 0;
+            for (int k = 0; k < HOURS; k++) if (currentPlan.off[i][k]) planned++;
+            cout << "   Power cut: " << currentPlan.cutHours[i] << " h\n";
+            cout << "   Off at: " << (planned == 0 ? "-" : offRanges(i)) << "\n";
+            if (planned < currentPlan.cutHours[i])
+                cout << "   (only " << planned << " h could be scheduled)\n";
+        }
+    }
+
+    cout << "\nHour chart (X = off):\n";
     showSchedule();
     cout << "\nGrid tree:\n";
     buildGridTree();
@@ -114,22 +212,44 @@ static void pageSchedule() {
 // ---- Page 4: Emergency + Undo (Samia) ----
 static void pageEmergency() {
     while (true) {
-        cout << "\n===== PAGE 4 | EMERGENCY MODE =====\n";
+        cout << "\n===== PAGE 4 | STACK (PLANS) =====\n";
         cout << "Current supply: " << currentSupply << " W"
              << (currentSupply == EMERGENCY_SUPPLY ? "  (EMERGENCY)" : "") << "\n";
-        cout << "[1] Start Emergency (" << EMERGENCY_SUPPLY << " W)   [2] Undo (old plan)   [3] Saved plans   [0] Back\n";
+        cout << "[1] Check stack (full / empty)\n"
+             << "[2] Push plan (save current plan)\n"
+             << "[3] Peek plan (see top plan)\n"
+             << "[4] Pop plan (undo)\n"
+             << "[5] Clear stack\n"
+             << "[6] Display stack\n"
+             << "[7] Start Emergency (" << EMERGENCY_SUPPLY << " W)\n"
+             << "[0] Back\n";
         int c = readInt("Select option: ");
         if (c == 0) return;
         if (c == 1) {
-            currentSupply = EMERGENCY_SUPPLY;
-            maxOffAtOnce = 2;                // emergency e 2 ta area ek sathe off hote pare
-            calculateDistribution(currentSupply);
-            buildSchedule(maxOffAtOnce);
-            push(currentPlan);
-            insertLast(0, "Emergency ON: supply " + to_string(currentSupply) + " W");
-            cout << "New plan made.\n";
-            showSchedule();
+            if (isStackEmpty()) cout << "Stack is EMPTY.\n";
+            else if (isStackFull()) cout << "Stack is FULL.\n";
+            else cout << "Stack has plans (not empty, not full).\n";
         } else if (c == 2) {
+            if (currentSupply <= 0) {
+                cout << "No plan yet. Set the supply first.\n";
+            } else if (isStackFull()) {
+                cout << "Stack is full! Cannot push.\n";
+            } else {
+                push(currentPlan);
+                insertLast(0, "Plan pushed: " + to_string(currentPlan.totalSupply) + " W");
+                cout << "Plan pushed.\n";
+            }
+        } else if (c == 3) {
+            Plan top;
+            if (peek(top)) {
+                cout << "Top plan: " << top.totalSupply << " W\n";
+                for (int i = 0; i < areaCount; i++)
+                    cout << "   " << areas[i].name << ": " << top.allocated[i]
+                         << " W, cut " << top.cutHours[i] << " h\n";
+            } else {
+                cout << "Stack is empty. No plan to peek.\n";
+            }
+        } else if (c == 4) {
             Plan old;
             if (pop(old)) {                  // pop() ager plan ta ferot dey
                 currentPlan = old;
@@ -139,8 +259,23 @@ static void pageEmergency() {
                 cout << "Old plan restored.\n";
                 showSchedule();
             }
-        } else if (c == 3) {
+        } else if (c == 5) {
+            clearStack();
+            insertLast(0, "Stack cleared");
+            cout << "Stack cleared.\n";
+        } else if (c == 6) {
             displayStack();
+        } else if (c == 7) {
+            currentSupply = EMERGENCY_SUPPLY;
+            maxOffAtOnce = 2;                // emergency e 2 ta area ek sathe off hote pare
+            calculateDistribution(currentSupply);
+            buildSchedule(maxOffAtOnce);
+            push(currentPlan);
+            insertLast(0, "Emergency ON: supply " + to_string(currentSupply) + " W");
+            cout << "New plan made.\n";
+            showSchedule();
+        } else {
+            cout << "Invalid option! Choose 0 to 7.\n";
         }
     }
 }
@@ -161,7 +296,8 @@ int main() {
     addArea("House 3", 1, false, 7);
     addArea("House 4", 1, false, 6);
 
-    replan("System started (" + to_string(NORMAL_SUPPLY) + " W)");
+    buildPowerGraph();
+    insertLast(0, "System started (supply not set)");
 
     while (true) {
         cout << "\n=========== GRIDREWIND | ENERGY CONTROL SYSTEM ===========\n";
