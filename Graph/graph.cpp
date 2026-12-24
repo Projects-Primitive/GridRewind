@@ -15,7 +15,7 @@ void calculateDistribution(int totalSupply) {   // Calculates power distribution
         currentPlan.cutHours[i] = 0;            // Initially no power cut hours
     }
 
-    double remainingSupply = totalSupply;       // Power left (double, jate 5.9 W thakte pare)
+    double remainingSupply = totalSupply;       // Power left (initially 0 no power used)
 
     // 1) Critical area (jader bijli ache) age power pabe
     for (int i = 0; i < areaCount; i++)
@@ -31,7 +31,7 @@ void calculateDistribution(int totalSupply) {   // Calculates power distribution
     }
 
     // 2) Normal area (jader bijli ache) er total demand
-    int totalNormalDemand = 0;
+    int totalNormalDemand = 0;  //new varible create
     for (int i = 0; i < areaCount; i++)
     {
         if (!areas[i].critical && areaHasPower(i))
@@ -60,7 +60,7 @@ void calculateDistribution(int totalSupply) {   // Calculates power distribution
         if (!areas[i].critical && areaHasPower(i) && areas[i].demand > 0)
         {
             double ratio = currentPlan.allocated[i] / areas[i].demand;
-            currentPlan.cutHours[i] = (int)round(24.0 * (1.0 - ratio));
+            currentPlan.cutHours[i] = (int)round(24.0 * (1.0 - ratio)); //7.2=7 nei round er jonno
         }
     }
 
@@ -74,7 +74,10 @@ static bool adj[NODES][NODES];           // adj[a][b] true mane a ar b er moddhe
 static int nodeCount = 3;                // ekhon koyta node ache
 static bool areaOff[MAX_AREAS];          // true mane ei area ke user off korse
 
-void buildPowerGraph() {
+// ========graph making==============
+
+void buildPowerGraph() 
+{
     for (int i = 0; i < NODES; i++)      // purono shob connection muchhe felo
         for (int j = 0; j < NODES; j++)
             adj[i][j] = false;
@@ -92,6 +95,7 @@ void buildPowerGraph() {
     adj[0][1] = adj[1][0] = true;        // Power Plant <-> Substation 1
     adj[0][2] = adj[2][0] = true;        // Power Plant <-> Substation 2
 
+    // kon area kon substation er under e ase oita dekhe
     for (int i = 0; i < areaCount; i++)
     {
         int sub = 1 + areas[i].substation;       // substation 0 hole node 1, 1 hole node 2
@@ -99,6 +103,10 @@ void buildPowerGraph() {
         adj[sub][node] = adj[node][sub] = true;  // area ke substation er sathe jora
     }
 }
+
+//=================BFS=================
+
+// BFS ensure current plant theke substation e jasse kina
 static void bfsReach(bool reached[])        // Plant theke BFS, kon node e bijli pouchay
 {
     for (int k = 0; k < NODES; k++)
@@ -133,10 +141,14 @@ bool areaHasPower(int areaIndex)            // ekta area e bijli ache kina
         return false;                       // vul number hole false
     if (areaOff[areaIndex])
         return false;                       // user off korle bijli nai
-    bool reached[NODES];
+    bool reached[NODES];//BFS ER list rakhar jonno khata
     bfsReach(reached);                      // BFS chalao
     return reached[3 + areaIndex];          // area er node (3 + number) e pouchale true
 }
+
+//===================DFS=================
+
+//DFS-depth first search...failed substation er under e kon kon area ase? 
 static void dfsCollect(int u, bool visited[], vector<int> &out)
 {
     visited[u] = true;                          // ei node dekha hoye gelo
@@ -144,28 +156,31 @@ static void dfsCollect(int u, bool visited[], vector<int> &out)
     {
         if (adj[u][v] && !visited[v] && v >= 3) // taar ache, notun, ar eta area (node 3 theke)
         {
-            out.push_back(v - 3);               // area er number list e rakho
-            dfsCollect(v, visited, out);        // ekhan theke abar gobhire jao (DFS)
+            out.push_back(v - 3);               // place er number list e rakho
+            dfsCollect(v, visited, out);        // recursion..function ke abr call koetese(DFS)
         }
     }
 }
 
+//==================substation fail====================
+
 void failSubstation(int s)              // s = 0 mane Substation 1, s = 1 mane Substation 2
 {
-    if (substationFailed[s])                    // already fail hole abar korar dorkar nai
+    if (substationFailed[s])           // already fail hole abar korar dorkar nai
     {
         cout << "Substation " << s + 1 << " is already failed.\n";
         return;
     }
     substationFailed[s] = true;                 // substation ke fail mark koro
 
-    bool visited[NODES];
+    bool visited[NODES];   //DFS er jonno ekta khata banano
     for (int k = 0; k < NODES; k++)
         visited[k] = false;                     // kono node dekha hoyni
-    visited[0] = true;                          // Plant e jeno abar na jay
+        
+        visited[0] = true;                      // Plant e jeno abar na jay
 
     vector<int> lost;                           // dark hoa area gulor list
-    dfsCollect(1 + s, visited, lost);           // fail substation theke DFS shuru
+    dfsCollect(1 + s, visited, lost);  // fail substation theke DFS shuru kore area khuje lost list e rakha
 
     cout << "Substation " << s + 1 << " FAILED. Dark areas:\n";
     for (size_t k = 0; k < lost.size(); k++)    // list ta print koro
@@ -179,6 +194,7 @@ void failSubstation(int s)              // s = 0 mane Substation 1, s = 1 mane S
     calculateDistribution(currentPlan.totalSupply);   // bijli abar bhag koro
 }
 
+//=======restore substation=============
 
 void restoreSubstation(int s)                // fail hoa substation thik kora
 {
@@ -201,7 +217,7 @@ void showNetworkMap() {
              << (substationFailed[s] ? "  [FAILED]" : "  [ACTIVE]") << "\n";
         for (int i = 0; i < areaCount; i++)           // oi substation er area gulo
         {
-            if (areas[i].substation != s)
+            if (areas[i].substation != s) //oi substation er area kina jodi true hoi then condition work
                 continue;
             cout << "       |-- " << left << setw(12) << areas[i].name
                  << setw(10) << (areas[i].critical ? "Critical" : "Normal")
